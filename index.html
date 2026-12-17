@@ -170,7 +170,7 @@ main{padding:0 max(3vw,14px) 20px}
     </div>
     <div class="a" id="ma" hidden></div>
     <div class="pts" id="mpts"></div>
-    <div class="ctrl"><button id="mnone">Lukk ruten</button></div>
+    <div class="ctrl"><button id="mgive" class="red">Gi opp</button><button id="mnone">Lukk ruten</button></div>
   </div>
 </div>
 
@@ -257,7 +257,7 @@ function openQ(k){
   $("ma").textContent=q.a;$("ma").hidden=true;$("mreveal").textContent="Vis svar";
   $("mpts").innerHTML=game.teams.map((t,i)=>`<div class="pt"><b>${esc(t.name)}</b><div class="row"><button class="ok" data-ok="${i}">Riktig +${val}</button><button data-bad="${i}">Feil −${val}</button></div></div>`).join("");
   stopT();$("mt").textContent="10";$("mt").classList.remove("low");
-  $("ov").classList.add("on");$("mreveal").focus();
+  $("mgive").disabled=false;$("mgive").textContent="Gi opp";$("ov").classList.add("on");$("mreveal").focus();
 }
 function closeQ(mark){stopT();sp.stop();if(cur&&cur.scored){game.used[cur.k]=1}cur=null;$("ov").classList.remove("on");render()}
 function stopT(){clearInterval(tInt);tInt=null}
@@ -275,7 +275,8 @@ $("mpts").addEventListener("click",e=>{const b=e.target.closest("button");if(!b|
   if(b.dataset.ok){game.teams[+b.dataset.ok].score+=cur.val;cur.scored=true;if($("ma").hidden&&cur.clip){stopT();sp.playOn(cur.clip)}$("ma").hidden=false;$("mreveal").textContent="Skjul svar";b.disabled=true;b.textContent="Fikk +"+cur.val;renderTeams();save()}
   else if(b.dataset.bad){game.teams[+b.dataset.bad].score-=cur.val;b.disabled=true;b.textContent="Trukket";renderTeams();save()}});
 $("mreveal").onclick=reveal;$("mplay").onclick=()=>{if(cur&&cur.clip)sp.play(cur.clip)};$("mtimer").onclick=()=>startT(10);
-$("mnone").onclick=()=>closeQ(true);$("mx").onclick=()=>closeQ(false);
+$("mnone").onclick=()=>closeQ(true);
+$("mgive").onclick=()=>{if(!cur)return;cur.scored=true;if($("ma").hidden){$("ma").hidden=false;$("mreveal").textContent="Skjul svar";stopT();if(cur.clip)sp.playOn(cur.clip)}$("mgive").disabled=true;$("mgive").textContent="Ingen fikk det";};$("mx").onclick=()=>closeQ(false);
 $("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeQ(false)});
 document.addEventListener("keydown",e=>{if(!$("ov").classList.contains("on"))return;
   if(e.key==="Escape")closeQ(false);
