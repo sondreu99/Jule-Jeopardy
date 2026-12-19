@@ -30,7 +30,15 @@ header,main{position:relative;z-index:1}
 .qimg{display:block;max-width:100%;max-height:52vh;margin:0 auto 2vh;border:8px solid #fff;border-radius:6px;box-shadow:0 14px 40px rgba(0,0,0,.45);transform:rotate(-1.5deg)}
 .qimg[hidden],.ctrl[hidden]{display:none}
 .card.hasimg .q{font-size:clamp(24px,3.4vw,58px);margin:1vh auto 2vh}
-.card.hasimg .qimg{max-height:38vh}
+.card.hasimg .qimg{max-height:50vh}
+@media(min-width:1000px){
+ .card.hasimg{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-auto-rows:min-content;align-content:center;column-gap:3vw}
+ .card.hasimg>*{grid-column:2}
+ .card.hasimg .qimg{grid-column:1;grid-row:1/span 12;align-self:center;justify-self:center;max-height:84vh;max-width:100%;margin:0}
+ .card.hasimg .q{font-size:clamp(24px,2.8vw,52px);margin:1vh 0 2vh}
+ .card.hasimg .pts{grid-template-columns:1fr;gap:10px}
+ .card.hasimg .pt{display:flex;align-items:center;gap:12px}.card.hasimg .pt b{margin:0;flex:0 1 auto;max-width:35%}.card.hasimg .pt button{white-space:nowrap;padding:0 14px}.card.hasimg .pt .row{flex:1}
+}
 .imgrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .imgrow img{width:64px;height:64px;object-fit:cover;border-radius:6px;border:2px solid #fff}
 .filebtn{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.12);font-weight:600;font-size:14px;cursor:pointer}
@@ -209,7 +217,7 @@ const SAMPLE={cats:[
   ["Hvem i rommet er dette? (Last opp et bilde under Rediger spørsmål)",""]]}
 ]};
 const VALS=[100,200,300,400,500];
-const fromSample=()=>({cats:SAMPLE.cats.map(c=>({name:c.name,qs:c.qs.map(([q,a],i)=>({v:VALS[i],q,a,link:"",start:"",len:"",rstart:"",img:""}))}))});
+const fromSample=()=>({cats:SAMPLE.cats.map(c=>({name:c.name,qs:c.qs.map(([q,a],i)=>({v:VALS[i],q,a,link:"",start:"",len:"",rstart:"",img:"",img2:""}))}))});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=()=>{try{localStorage.setItem("jul-data",JSON.stringify(data));localStorage.setItem("jul-game",JSON.stringify(game));return true}catch(e){return false}};
@@ -249,21 +257,24 @@ function openQ(k){
   $("mdbl").innerHTML=dbl?`<span class="dbl">Julegave: dobbel pott!</span>`:"";
   $("mmeta").textContent=c.name+" · "+val+" poeng";
   $("mq").textContent=q.q;
-  {const im=$("mimg");if(/^data:image\//.test(q.img||"")){im.src=q.img;im.hidden=false}else{im.hidden=true;im.removeAttribute("src")}im.closest(".card").classList.toggle("hasimg",!im.hidden)}
   const tid=trackId(q.link);sp.hide();$("mps").textContent="";
   $("mplayrow").hidden=!tid;
   if(tid){cur.clip={uri:"spotify:track:"+tid,start:secs(q.start),len:Number(q.len)||20,rstart:String(q.rstart||"").trim()?secs(q.rstart):null};$("mplay").textContent="▶ Spill "+cur.clip.len+" sek";sp.load(cur.clip.uri)}
   $("mlink").innerHTML=!tid&&/^https?:\/\//i.test(q.link||"")?`<a class="link" href="${esc(q.link)}" target="_blank" rel="noopener">Åpne lydklipp ↗</a>`:"";
-  $("ma").textContent=q.a;$("ma").hidden=true;$("mreveal").textContent="Vis svar";
+  $("ma").textContent=q.a;$("ma").hidden=true;$("mreveal").textContent="Vis svar";cur.q=q;syncImg();
   $("mpts").innerHTML=game.teams.map((t,i)=>`<div class="pt"><b>${esc(t.name)}</b><div class="row"><button class="ok" data-ok="${i}">Riktig +${val}</button><button data-bad="${i}">Feil −${val}</button></div></div>`).join("");
   stopT();$("mt").textContent="10";$("mt").classList.remove("low");
   $("mgive").disabled=false;$("mgive").textContent="Gi opp";$("ov").classList.add("on");$("mreveal").focus();
 }
-function closeQ(mark){stopT();sp.stop();if(cur&&cur.scored){game.used[cur.k]=1}cur=null;$("ov").classList.remove("on");render()}
+function closeQ(mark){stopT();sp.stop();if(cur&&(mark||cur.scored)){game.used[cur.k]=1}cur=null;$("ov").classList.remove("on");render()}
 function stopT(){clearInterval(tInt);tInt=null}
 function startT(n){stopT();let s=n||10;$("mt").textContent=s;$("mt").classList.remove("low");
   tInt=setInterval(()=>{s--;$("mt").textContent=s;if(s<=5)$("mt").classList.add("low");if(s<=0)stopT()},1000)}
-function reveal(){const a=$("ma");a.hidden=!a.hidden;if(!a.hidden&&cur&&cur.clip){stopT();sp.playOn(cur.clip)}$("mreveal").textContent=a.hidden?"Vis svar":"Skjul svar"}
+function syncImg(){const im=$("mimg"),q=cur&&cur.q,ok=v=>/^data:image\//.test(v||"");
+  const src=!q?"":(!$("ma").hidden&&ok(q.img2))?q.img2:ok(q.img)?q.img:"";
+  if(src){if(im.getAttribute("src")!==src)im.src=src;im.hidden=false}else{im.hidden=true;im.removeAttribute("src")}
+  im.closest(".card").classList.toggle("hasimg",!im.hidden)}
+function reveal(){const a=$("ma");a.hidden=!a.hidden;if(!a.hidden&&cur&&cur.clip){stopT();sp.playOn(cur.clip)}$("mreveal").textContent=a.hidden?"Vis svar":"Skjul svar";syncImg()}
 
 $("board").addEventListener("click",e=>{const t=e.target.closest(".tile");if(t&&!t.disabled)openQ(t.dataset.k)});
 $("teams").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
@@ -272,11 +283,11 @@ $("teams").addEventListener("click",e=>{const b=e.target.closest("button");if(!b
   if(b.dataset.del){game.teams.splice(+b.dataset.del,1);render()}});
 $("teams").addEventListener("change",e=>{const i=e.target.dataset.name;if(i!=null){game.teams[+i].name=e.target.value.trim()||"Lag";render()}});
 $("mpts").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!cur)return;
-  if(b.dataset.ok){game.teams[+b.dataset.ok].score+=cur.val;cur.scored=true;if($("ma").hidden&&cur.clip){stopT();sp.playOn(cur.clip)}$("ma").hidden=false;$("mreveal").textContent="Skjul svar";b.disabled=true;b.textContent="Fikk +"+cur.val;renderTeams();save()}
+  if(b.dataset.ok){game.teams[+b.dataset.ok].score+=cur.val;cur.scored=true;if($("ma").hidden&&cur.clip){stopT();sp.playOn(cur.clip)}$("ma").hidden=false;$("mreveal").textContent="Skjul svar";syncImg();b.disabled=true;b.textContent="Fikk +"+cur.val;renderTeams();save()}
   else if(b.dataset.bad){game.teams[+b.dataset.bad].score-=cur.val;b.disabled=true;b.textContent="Trukket";renderTeams();save()}});
 $("mreveal").onclick=reveal;$("mplay").onclick=()=>{if(cur&&cur.clip)sp.play(cur.clip)};$("mtimer").onclick=()=>startT(10);
 $("mnone").onclick=()=>closeQ(true);
-$("mgive").onclick=()=>{if(!cur)return;cur.scored=true;if($("ma").hidden){$("ma").hidden=false;$("mreveal").textContent="Skjul svar";stopT();if(cur.clip)sp.playOn(cur.clip)}$("mgive").disabled=true;$("mgive").textContent="Ingen fikk det";};$("mx").onclick=()=>closeQ(false);
+$("mgive").onclick=()=>{if(!cur)return;cur.scored=true;if($("ma").hidden){$("ma").hidden=false;$("mreveal").textContent="Skjul svar";syncImg();stopT();if(cur.clip)sp.playOn(cur.clip)}$("mgive").disabled=true;$("mgive").textContent="Ingen fikk det";};$("mx").onclick=()=>closeQ(false);
 $("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeQ(false)});
 document.addEventListener("keydown",e=>{if(!$("ov").classList.contains("on"))return;
   if(e.key==="Escape")closeQ(false);
@@ -299,7 +310,7 @@ function renderEd(){
      <input data-f="link" data-c="${ci}" data-q="${qi}" value="${esc(q.link)}" placeholder="Spotify-lenke til låten (valgfritt)">
      <div class="two"><input data-f="start" data-c="${ci}" data-q="${qi}" value="${esc(q.start)}" placeholder="Start, f.eks. 1:05"><input data-f="len" data-c="${ci}" data-q="${qi}" value="${esc(q.len)}" placeholder="Sekunder (20)" inputmode="numeric"></div>
      <input data-f="rstart" data-c="${ci}" data-q="${qi}" value="${esc(q.rstart)}" placeholder="Fortsett fra ved «Vis svar», f.eks. 2:10 (valgfritt)">
-     <div class="imgrow">${q.img?`<img src="${esc(q.img)}" alt="">`:""}<label class="filebtn">${q.img?"Bytt bilde":"Legg til bilde"}<input type="file" accept="image/*" data-imgc="${ci}" data-imgq="${qi}" hidden></label>${q.img?`<button data-rmimg="${ci}-${qi}">Fjern bilde</button>`:""}<span class="ps" id="im-${ci}-${qi}"></span></div>
+     ${imgRow(ci,qi,q,"img","Bilde (vises med spørsmålet)")}${imgRow(ci,qi,q,"img2","Svarbilde (vises ved «Vis svar», valgfritt)")}
    </div>`).join("")}
    <div class="ctrl" style="justify-content:flex-start;margin-bottom:0"><button data-delcat="${ci}">Fjern kategori</button></div>
   </div>`).join("");
@@ -311,13 +322,13 @@ $("edcats").addEventListener("input",e=>{const t=e.target;
   save()});
 $("edcats").addEventListener("click",e=>{const b=e.target.closest("[data-delcat]");if(!b)return;
   data.cats.splice(+b.dataset.delcat,1);game.used={};game.dbl=pickDbl();save();renderEd()});
-$("addCat").onclick=()=>{data.cats.push({name:"Ny kategori",qs:VALS.map(v=>({v,q:"",a:"",link:"",start:"",len:"",rstart:"",img:""}))});save();renderEd()};
+$("addCat").onclick=()=>{data.cats.push({name:"Ny kategori",qs:VALS.map(v=>({v,q:"",a:"",link:"",start:"",len:"",rstart:"",img:"",img2:""}))});save();renderEd()};
 $("resetData").onclick=()=>{data=fromSample();game.used={};game.dbl=pickDbl();save();renderEd()};
 $("editBtn").onclick=()=>{$("snow").style.display="none";$("play").style.display="none";$("ed").classList.add("on");$("editBtn").style.display="none";renderEd()};
 $("edDone").onclick=()=>{$("snow").style.display="";$("play").style.display="";$("ed").classList.remove("on");$("editBtn").style.display="";if(!Array.isArray(game.dbl)||game.dbl.length<2)game.dbl=pickDbl();render()};
 $("copyJson").onclick=async()=>{try{await navigator.clipboard.writeText($("json").value);$("jsonMsg").textContent="Kopiert."}catch(e){$("json").select();$("jsonMsg").textContent="Merk teksten og kopier manuelt."}};
 $("loadJson").onclick=()=>{try{const d=JSON.parse($("json").value);if(!Array.isArray(d.cats))throw 0;
-  d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:/^data:image\//.test(q.img||"")?String(q.img):""}))}));
+  d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:/^data:image\//.test(q.img||"")?String(q.img):"",img2:/^data:image\//.test(q.img2||"")?String(q.img2):""}))}));
   data=d;game.used={};game.dbl=pickDbl();save();renderEd();$("jsonMsg").textContent="Lastet inn."}catch(e){$("jsonMsg").textContent="Kunne ikke lese teksten."}};
 
 /* bilder */
@@ -328,14 +339,16 @@ async function shrink(file){
     const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",0.78)}
   finally{URL.revokeObjectURL(url)}}
+function imgRow(ci,qi,q,f,label){const v=q[f]||"",id=ci+"-"+qi+"-"+f;
+  return `<label style="margin-top:4px">${esc(label)}</label><div class="imgrow">${v?`<img src="${esc(v)}" alt="">`:""}<label class="filebtn">${v?"Bytt bilde":"Legg til bilde"}<input type="file" accept="image/*" data-imgc="${ci}" data-imgq="${qi}" data-imgf="${f}" hidden></label>${v?`<button data-rmimg="${id}">Fjern</button>`:""}<span class="ps" id="im-${id}"></span></div>`}
 $("edcats").addEventListener("change",async e=>{const t=e.target;if(t.dataset.imgc==null||!t.files||!t.files[0])return;
-  const ci=+t.dataset.imgc,qi=+t.dataset.imgq,q=data.cats[ci].qs[qi],old=q.img,st=$("im-"+ci+"-"+qi);
+  const ci=+t.dataset.imgc,qi=+t.dataset.imgq,f=t.dataset.imgf==="img2"?"img2":"img",q=data.cats[ci].qs[qi],old=q[f],st=$("im-"+ci+"-"+qi+"-"+f);
   st.textContent="Leser bildet …";
-  try{q.img=await shrink(t.files[0])}catch(err){st.textContent="Kunne ikke lese bildet. Prøv JPG eller PNG.";return}
-  if(!save()){q.img=old;save();st.textContent="Ikke plass til flere bilder. Fjern et annet bilde først.";return}
+  try{q[f]=await shrink(t.files[0])}catch(err){st.textContent="Kunne ikke lese bildet. Prøv JPG eller PNG.";return}
+  if(!save()){q[f]=old;save();st.textContent="Ikke plass til flere bilder. Fjern et annet bilde først.";return}
   renderEd()});
 $("edcats").addEventListener("click",e=>{const b=e.target.closest("[data-rmimg]");if(!b)return;
-  const [ci,qi]=b.dataset.rmimg.split("-").map(Number);data.cats[ci].qs[qi].img="";save();renderEd()});
+  const [ci,qi,f]=b.dataset.rmimg.split("-");data.cats[+ci].qs[+qi][f==="img2"?"img2":"img"]="";save();renderEd()});
 
 /* snø */
 {const cv=$("snow"),cx=cv.getContext("2d");let fl=[],W=0,H=0;
