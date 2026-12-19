@@ -29,6 +29,9 @@ h1{font:400 clamp(30px,4.4vw,52px)/1.05 Anton,Impact,sans-serif;margin:0;letter-
 header,main{position:relative;z-index:1}
 .qimg{display:block;max-width:100%;max-height:52vh;margin:0 auto 2vh;border:8px solid #fff;border-radius:6px;box-shadow:0 14px 40px rgba(0,0,0,.45);transform:rotate(-1.5deg)}
 .qimg[hidden],.ctrl[hidden]{display:none}
+#mplayrow{align-items:center}
+.jclock{width:clamp(110px,10vw,180px);aspect-ratio:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}.jclock svg{width:100%;height:100%;display:block}
+.jclock.done #jnum{fill:#c8202f}
 .card.hasimg .q{font-size:clamp(24px,3.4vw,58px);margin:1vh auto 2vh}
 .card.hasimg .qimg{max-height:50vh}
 @media(min-width:1000px){
@@ -171,7 +174,14 @@ main{padding:0 max(3vw,14px) 20px}
     <div class="q" id="mq"></div>
     <img id="mimg" class="qimg" alt="Bilde til spørsmålet" hidden>
     <div id="mlink"></div>
-    <div class="ctrl" id="mplayrow" hidden><button id="mplay" class="red">▶ Spill klipp</button><span class="ps" id="mps"></span></div>
+    <div class="ctrl" id="mplayrow" hidden><div class="jclock" id="jclock" aria-label="Tid igjen av sangen"><svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="60" cy="62" r="50" fill="#fff8e7" stroke="#ffcf4a" stroke-width="5"/>
+      <circle cx="60" cy="62" r="42" fill="none" stroke="#f1dfc0" stroke-width="7"/>
+      <circle id="jring" cx="60" cy="62" r="42" fill="none" stroke="#c8202f" stroke-width="7" stroke-linecap="round" transform="rotate(-90 60 62)" stroke-dasharray="263.9" stroke-dashoffset="0"/>
+      <path d="M44 14c6-8 14-8 16 0-6-3-11-2-16 0zM76 14c-6-8-14-8-16 0 6-3 11-2 16 0z" fill="#1f7a4c"/>
+      <circle cx="56" cy="12" r="4" fill="#d62839"/><circle cx="64" cy="12" r="4" fill="#d62839"/><circle cx="60" cy="7" r="4" fill="#d62839"/>
+      <text id="jnum" x="60" y="74" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="34" fill="#7a1020">20</text>
+    </svg></div><button id="mplay" class="red">▶ Spill klipp</button><span class="ps" id="mps"></span></div>
     <div class="ctrl">
       <button id="mtimer"><span class="timer" id="mt">10</span>&nbsp;Start nedtelling</button>
       <button id="mreveal" class="gold">Vis svar</button>
@@ -259,7 +269,7 @@ function openQ(k){
   $("mq").textContent=q.q;
   const tid=trackId(q.link);sp.hide();$("mps").textContent="";
   $("mplayrow").hidden=!tid;
-  if(tid){cur.clip={uri:"spotify:track:"+tid,start:secs(q.start),len:Number(q.len)||20,rstart:String(q.rstart||"").trim()?secs(q.rstart):null};$("mplay").textContent="▶ Spill "+cur.clip.len+" sek";sp.load(cur.clip.uri)}
+  if(tid){cur.clip={uri:"spotify:track:"+tid,start:secs(q.start),len:Number(q.len)||20,rstart:String(q.rstart||"").trim()?secs(q.rstart):null};$("mplay").textContent="▶ Spill "+cur.clip.len+" sek";jclock.reset(cur.clip.len);sp.load(cur.clip.uri)}
   $("mlink").innerHTML=!tid&&/^https?:\/\//i.test(q.link||"")?`<a class="link" href="${esc(q.link)}" target="_blank" rel="noopener">Åpne lydklipp ↗</a>`:"";
   $("ma").textContent=q.a;$("ma").hidden=true;$("mreveal").textContent="Vis svar";cur.q=q;syncImg();
   $("mpts").innerHTML=game.teams.map((t,i)=>`<div class="pt"><b>${esc(t.name)}</b><div class="row"><button class="ok" data-ok="${i}">Riktig +${val}</button><button data-bad="${i}">Feil −${val}</button></div></div>`).join("");
@@ -360,6 +370,14 @@ $("edcats").addEventListener("change",async e=>{const t=e.target;if(t.dataset.im
 $("edcats").addEventListener("click",e=>{const b=e.target.closest("[data-rmimg]");if(!b)return;
   const [ci,qi,f]=b.dataset.rmimg.split("-");data.cats[+ci].qs[+qi][f==="img2"?"img2":"img"]="";save();renderEd()});
 
+/* jule-ur */
+const jclock={raf:null,t0:0,len:20,C:263.9,
+  set(rem){rem=Math.max(0,rem);$("jnum").textContent=Math.ceil(rem);$("jring").setAttribute("stroke-dashoffset",(this.C*(1-rem/this.len)).toFixed(1));$("jclock").classList.toggle("done",rem<=0)},
+  reset(len){cancelAnimationFrame(this.raf);this.len=len||20;this.set(this.len)},
+  start(len){cancelAnimationFrame(this.raf);this.len=len||20;this.t0=performance.now();
+    const tick=()=>{const rem=this.len-(performance.now()-this.t0)/1000;this.set(rem);if(rem>0)this.raf=requestAnimationFrame(tick)};tick()},
+  freeze(){cancelAnimationFrame(this.raf)}};
+
 /* snø */
 {const cv=$("snow"),cx=cv.getContext("2d");let fl=[],W=0,H=0;
  const size=()=>{W=cv.width=innerWidth;H=cv.height=innerHeight;fl=Array.from({length:Math.round(W/14)},()=>({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.6,v:.3+Math.random()*.9,d:Math.random()*6}))};
@@ -405,7 +423,7 @@ const sp={player:null,device:null,timer:null,pending:null,
     const t=this.tok();if(!t)return null;if(t.e>Date.now()+60000)return t.a;if(!t.r)return null;
     try{await this.tokenReq({client_id:cid(),grant_type:"refresh_token",refresh_token:t.r});return this.tok().a}catch(e){return null}},
   logout(){LS.set("mjs-sp-tok",null);if(this.player)this.player.disconnect();this.player=null;this.device=null;this.setStatus("Ikke tilkoblet.")},
-  startTimer(c){clearTimeout(this.timer);this.timer=setTimeout(()=>{try{this.player.pause()}catch(e){}this.msg("Stopp! Nedtellingen er i gang.");if(cur)startT(cdLen())},c.len*1000)},
+  startTimer(c){clearTimeout(this.timer);jclock.start(c.len);this.timer=setTimeout(()=>{try{this.player.pause()}catch(e){}this.msg("Stopp! Nedtellingen er i gang.");if(cur)startT(cdLen())},c.len*1000)},
   async init(){
     await this.handleRedirect();
     if(!this.tok()){if(!$("spStatus").textContent)this.setStatus("Ikke tilkoblet.");return}
@@ -423,7 +441,7 @@ const sp={player:null,device:null,timer:null,pending:null,
     const s=document.createElement("script");s.src="https://sdk.scdn.co/spotify-player.js";
     s.onerror=()=>this.setStatus("Fikk ikke lastet Spotify-spilleren. Sjekk nettet.");document.body.appendChild(s)},
   async play(clip){
-    clearTimeout(this.timer);this.pending=null;
+    clearTimeout(this.timer);this.pending=null;jclock.reset(clip.len);
     if(this.player)this.player.activateElement();
     if(!this.device){this.msg("Spotify er ikke tilkoblet. Koble til under «Rediger spørsmål».");return}
     this.msg("Starter …");
@@ -434,6 +452,7 @@ const sp={player:null,device:null,timer:null,pending:null,
     if(!r||!r.ok){this.pending=null;this.msg("Spotify svarte med feil"+(r?" ("+r.status+")":"")+". Prøv igjen.");return}
     setTimeout(()=>{if(this.pending===clip){this.pending=null;this.msg("Spiller …");this.startTimer(clip)}},2500)},
   async playOn(clip){
+    jclock.freeze();
     clearTimeout(this.timer);this.pending=null;
     if(this.player)this.player.activateElement();
     if(!this.device)return;
@@ -450,7 +469,7 @@ const sp={player:null,device:null,timer:null,pending:null,
     const r=await fetch("https://api.spotify.com/v1/me/player/play?device_id="+encodeURIComponent(this.device),{method:"PUT",headers:{Authorization:"Bearer "+a,"Content-Type":"application/json"},body:JSON.stringify({uris:[clip.uri],position_ms:Math.round(clip.start*1000)})}).catch(()=>null);
     if(r&&r.ok)this.lastClip=clip.uri;
     this.msg(r&&r.ok?"Spiller …":"Fikk ikke spilt låten videre.")},
-  stop(){clearTimeout(this.timer);this.pending=null;this.lastClip=null;if(this.player)try{this.player.pause()}catch(e){}},
+  stop(){clearTimeout(this.timer);jclock.freeze();this.pending=null;this.lastClip=null;if(this.player)try{this.player.pause()}catch(e){}},
   load(){},show(){},hide(){}};
 $("spCid").value=cid();$("spRedir").value=sp.redirect();
 $("spCid").addEventListener("input",e=>LS.set("mjs-sp-cid",e.target.value.trim()));
