@@ -263,11 +263,12 @@ function openQ(k){
   $("mlink").innerHTML=!tid&&/^https?:\/\//i.test(q.link||"")?`<a class="link" href="${esc(q.link)}" target="_blank" rel="noopener">Åpne lydklipp ↗</a>`:"";
   $("ma").textContent=q.a;$("ma").hidden=true;$("mreveal").textContent="Vis svar";cur.q=q;syncImg();
   $("mpts").innerHTML=game.teams.map((t,i)=>`<div class="pt"><b>${esc(t.name)}</b><div class="row"><button class="ok" data-ok="${i}">Riktig +${val}</button><button data-bad="${i}">Feil −${val}</button></div></div>`).join("");
-  stopT();$("mt").textContent="10";$("mt").classList.remove("low");
+  stopT();$("mt").textContent=String(Math.max(1,Math.round(Number(q.cd)||10)));$("mt").classList.remove("low");
   $("mgive").disabled=false;$("mgive").textContent="Gi opp";$("ov").classList.add("on");$("mreveal").focus();
 }
 function closeQ(mark){stopT();sp.stop();if(cur&&(mark||cur.scored)){game.used[cur.k]=1}cur=null;$("ov").classList.remove("on");render()}
 function stopT(){clearInterval(tInt);tInt=null}
+const cdLen=()=>Math.max(1,Math.round(Number(cur&&cur.q&&cur.q.cd)||10));
 function startT(n){stopT();let s=n||10;$("mt").textContent=s;$("mt").classList.remove("low");
   tInt=setInterval(()=>{s--;$("mt").textContent=s;if(s<=5)$("mt").classList.add("low");if(s<=0)stopT()},1000)}
 function syncImg(){const im=$("mimg"),q=cur&&cur.q,ok=v=>/^data:image\//.test(v||"");
@@ -293,7 +294,7 @@ $("teams").addEventListener("change",e=>{const i=e.target.dataset.name;if(i!=nul
 $("mpts").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!cur)return;
   if(b.dataset.ok){game.teams[+b.dataset.ok].score+=cur.val;cur.scored=true;if($("ma").hidden&&cur.clip){stopT();sp.playOn(cur.clip)}$("ma").hidden=false;$("mreveal").textContent="Skjul svar";syncImg();b.disabled=true;b.textContent="Fikk +"+cur.val;renderTeams();save()}
   else if(b.dataset.bad){game.teams[+b.dataset.bad].score-=cur.val;b.disabled=true;b.textContent="Trukket";renderTeams();save()}});
-$("mreveal").onclick=reveal;$("mplay").onclick=()=>{if(cur&&cur.clip)sp.play(cur.clip)};$("mtimer").onclick=()=>startT(10);
+$("mreveal").onclick=reveal;$("mplay").onclick=()=>{if(cur&&cur.clip)sp.play(cur.clip)};$("mtimer").onclick=()=>startT(cdLen());
 $("mnone").onclick=()=>closeQ(true);
 $("mgive").onclick=()=>{if(!cur)return;cur.scored=true;if($("ma").hidden){$("ma").hidden=false;$("mreveal").textContent="Skjul svar";syncImg();stopT();if(cur.clip)sp.playOn(cur.clip)}$("mgive").disabled=true;$("mgive").textContent="Ingen fikk det";};$("mx").onclick=()=>closeQ(false);
 $("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeQ(false)});
@@ -318,6 +319,7 @@ function renderEd(){
      <input data-f="link" data-c="${ci}" data-q="${qi}" value="${esc(q.link)}" placeholder="Spotify-lenke til låten (valgfritt)">
      <div class="two"><input data-f="start" data-c="${ci}" data-q="${qi}" value="${esc(q.start)}" placeholder="Start, f.eks. 1:05"><input data-f="len" data-c="${ci}" data-q="${qi}" value="${esc(q.len)}" placeholder="Sekunder (20)" inputmode="numeric"></div>
      <input data-f="rstart" data-c="${ci}" data-q="${qi}" value="${esc(q.rstart)}" placeholder="Fortsett fra ved «Vis svar», f.eks. 2:10 (valgfritt)">
+     <input data-f="cd" data-c="${ci}" data-q="${qi}" value="${esc(q.cd)}" placeholder="Nedtelling i sekunder (10)" inputmode="numeric">
      ${imgRow(ci,qi,q,"img","Bilde (vises med spørsmålet)")}<label style="margin-top:4px">Bildestørrelse</label><select data-f="isz" data-c="${ci}" data-q="${qi}">${[["s","Liten"],["m","Middels"],["l","Stor"]].map(([v,t])=>`<option value="${v}"${(q.isz||"m")===v?" selected":""}>${t}</option>`).join("")}</select>${imgRow(ci,qi,q,"img2","Svarbilde (vises ved «Vis svar», valgfritt)")}
    </div>`).join("")}
    <div class="ctrl" style="justify-content:flex-start;margin-bottom:0"><button data-delcat="${ci}">Fjern kategori</button></div>
@@ -336,7 +338,7 @@ $("editBtn").onclick=()=>{$("snow").style.display="none";$("play").style.display
 $("edDone").onclick=()=>{$("snow").style.display="";$("play").style.display="";$("ed").classList.remove("on");$("editBtn").style.display="";if(!Array.isArray(game.dbl)||game.dbl.length<2)game.dbl=pickDbl();render()};
 $("copyJson").onclick=async()=>{try{await navigator.clipboard.writeText($("json").value);$("jsonMsg").textContent="Kopiert."}catch(e){$("json").select();$("jsonMsg").textContent="Merk teksten og kopier manuelt."}};
 $("loadJson").onclick=()=>{try{const d=JSON.parse($("json").value);if(!Array.isArray(d.cats))throw 0;
-  d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:/^data:image\//.test(q.img||"")?String(q.img):"",img2:/^data:image\//.test(q.img2||"")?String(q.img2):"",isz:["s","m","l"].includes(q.isz)?q.isz:"m"}))}));
+  d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:/^data:image\//.test(q.img||"")?String(q.img):"",img2:/^data:image\//.test(q.img2||"")?String(q.img2):"",isz:["s","m","l"].includes(q.isz)?q.isz:"m",cd:String(q.cd||"")}))}));
   data=d;game.used={};game.dbl=pickDbl();save();renderEd();$("jsonMsg").textContent="Lastet inn."}catch(e){$("jsonMsg").textContent="Kunne ikke lese teksten."}};
 
 /* bilder */
@@ -403,7 +405,7 @@ const sp={player:null,device:null,timer:null,pending:null,
     const t=this.tok();if(!t)return null;if(t.e>Date.now()+60000)return t.a;if(!t.r)return null;
     try{await this.tokenReq({client_id:cid(),grant_type:"refresh_token",refresh_token:t.r});return this.tok().a}catch(e){return null}},
   logout(){LS.set("mjs-sp-tok",null);if(this.player)this.player.disconnect();this.player=null;this.device=null;this.setStatus("Ikke tilkoblet.")},
-  startTimer(c){clearTimeout(this.timer);this.timer=setTimeout(()=>{try{this.player.pause()}catch(e){}this.msg("Stopp! Nedtellingen er i gang.");if(cur)startT(10)},c.len*1000)},
+  startTimer(c){clearTimeout(this.timer);this.timer=setTimeout(()=>{try{this.player.pause()}catch(e){}this.msg("Stopp! Nedtellingen er i gang.");if(cur)startT(cdLen())},c.len*1000)},
   async init(){
     await this.handleRedirect();
     if(!this.tok()){if(!$("spStatus").textContent)this.setStatus("Ikke tilkoblet.");return}
