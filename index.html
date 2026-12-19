@@ -43,6 +43,7 @@ header,main{position:relative;z-index:1}
  .card.hasimg .pt{display:flex;align-items:center;gap:12px}.card.hasimg .pt b{margin:0;flex:0 1 auto;max-width:35%}.card.hasimg .pt button{white-space:nowrap;padding:0 14px}.card.hasimg .pt .row{flex:1}
 }
 .flds{display:grid;grid-template-columns:1fr 1fr;gap:6px}.flds label{display:grid;gap:2px;font-size:12px;font-weight:700;color:var(--gold)}.flds input{font-weight:400;color:var(--ink)}
+.lk{font-size:13px;margin-top:-2px}
 .imgrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .imgrow img{width:64px;height:64px;object-fit:cover;border-radius:6px;border:2px solid #fff}
 .filebtn{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.12);font-weight:600;font-size:14px;cursor:pointer}
@@ -328,6 +329,7 @@ function renderEd(){
      <textarea data-f="q" data-c="${ci}" data-q="${qi}" placeholder="Spørsmål">${esc(q.q)}</textarea>
      <input data-f="a" data-c="${ci}" data-q="${qi}" value="${esc(q.a)}" placeholder="Svar">
      <input data-f="link" data-c="${ci}" data-q="${qi}" value="${esc(q.link)}" placeholder="Spotify-lenke til låten (valgfritt)">
+     <span class="ps lk" id="lk-${ci}-${qi}">${linkMsg(q.link)}</span>
      <div class="flds">
       <label>Start i låten<input data-f="start" data-c="${ci}" data-q="${qi}" value="${esc(q.start)}" placeholder="f.eks. 1:05"></label>
       <label>Lengde på klippet (sek)<input data-f="len" data-c="${ci}" data-q="${qi}" value="${esc(q.len)}" placeholder="20" inputmode="numeric"></label>
@@ -342,7 +344,7 @@ function renderEd(){
 }
 $("edcats").addEventListener("input",e=>{const t=e.target;
   if(t.dataset.cn!=null)data.cats[+t.dataset.cn].name=t.value;
-  else if(t.dataset.f)data.cats[+t.dataset.c].qs[+t.dataset.q][t.dataset.f]=t.value;
+  else if(t.dataset.f){data.cats[+t.dataset.c].qs[+t.dataset.q][t.dataset.f]=t.value;if(t.dataset.f==="link"){const m=$("lk-"+t.dataset.c+"-"+t.dataset.q);if(m)m.textContent=linkMsg(t.value)}}
   else return;
   queueSave()});
 let saveT=null;
@@ -428,6 +430,11 @@ const jclock={raf:null,t0:0,len:20,C:263.9,
 
 /* Spotify Web Playback SDK */
 function trackId(l){const m=String(l||"").match(/track[\/:]([A-Za-z0-9]{22})/);return m?m[1]:null}
+function linkMsg(l){l=String(l||"").trim();if(!l)return "";
+  if(trackId(l))return "✓ Spotify-låt – spilles av i spillet";
+  if(/spotify\.link|spoti\.fi/i.test(l))return "Kortlenke fra mobilen. Åpne den i nettleseren og kopier hele adressen (open.spotify.com/track/…).";
+  if(/open\.spotify\.com\/(album|playlist|artist|episode)/i.test(l))return "Dette er ikke en sanglenke. Kopier lenken til selve låten (Del → Kopier sanglenke).";
+  return "Ikke en Spotify-sanglenke. Vises bare som en lenke i spillet.";}
 function numSec(v,d){v=String(v??"").trim();if(!v)return d;const n=v.includes(":")?secs(v):parseFloat(v.replace(",",".").replace(/[^\d.]/g,""));return n>0?Math.round(n):d}
 function secs(t){t=String(t||"").trim();if(!t)return 0;const p=t.split(":").map(Number);return p.some(isNaN)?0:p.reduce((a,b)=>a*60+b,0)}
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
