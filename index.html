@@ -29,6 +29,17 @@ h1{font:400 clamp(30px,4.4vw,52px)/1.05 Anton,Impact,sans-serif;margin:0;letter-
 header,main{position:relative;z-index:1}
 .qimg{display:block;max-width:100%;max-height:52vh;margin:0 auto 2vh;border:8px solid #fff;border-radius:6px;box-shadow:0 14px 40px rgba(0,0,0,.45);transform:rotate(-1.5deg)}
 .qimg[hidden],.ctrl[hidden]{display:none}
+.splash{position:fixed;inset:0;z-index:30;display:none;place-items:center;text-align:center;cursor:pointer;padding:4vh 4vw;background:radial-gradient(circle at 50% 42%,#ffd75e 0,#e7a91d 28%,#a8152a 72%,#6e0a18 100%)}
+.splash.gift{background:radial-gradient(circle at 50% 42%,#3fbf7f 0,#1f7a4c 32%,#0c3424 75%,#06251a 100%)}
+.splash.on{display:grid}
+.sp-t{font:400 clamp(90px,19vw,320px)/.9 Anton,Impact,sans-serif;color:#fff;text-shadow:0 10px 0 rgba(0,0,0,.3);letter-spacing:.02em}
+.splash.gift .sp-t{color:#ffcf4a}
+.sp-emo{font-size:clamp(70px,11vw,180px);line-height:1.1;margin-top:1vh}
+.sp-s{font-weight:800;font-size:clamp(22px,3vw,50px);color:#fff;margin-top:2vh;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.sp-h{margin-top:4vh;color:rgba(255,255,255,.75);font-size:clamp(14px,1.4vw,22px)}
+.splash.on .sp-in{animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(.3) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.splash.on .sp-in{animation:none}}
 #mplayrow{align-items:center}
 .jclock{width:clamp(110px,10vw,180px);aspect-ratio:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}.jclock svg{width:100%;height:100%;display:block}
 .jclock.done #jnum{fill:#c8202f}
@@ -142,7 +153,7 @@ main{padding:0 max(3vw,14px) 20px}
     <div class="scroll"><div class="board" id="board"></div></div>
     <div class="win" id="win" hidden></div>
     <div class="teams" id="teams"></div>
-    <p class="hint">Trykk på en rute. Mellomrom viser svaret, Esc lukker. To skjulte ruter er julegaver med dobbel pott. Koble til Spotify under «Rediger spørsmål» før dere starter. Klikk på et lagnavn for å endre det.</p>
+    <p class="hint">Trykk på en rute. Mellomrom viser svaret, Esc lukker. To skjulte ruter er julegaver med dobbel pott, og tre skjulte ruter gir en skål. Koble til Spotify under «Rediger spørsmål» før dere starter. Klikk på et lagnavn for å endre det.</p>
   </section>
 
   <section class="ed" id="ed">
@@ -168,6 +179,7 @@ main{padding:0 max(3vw,14px) 20px}
   </section>
 </main>
 
+<div class="splash" id="splash" aria-live="assertive"><div class="sp-in"><div class="sp-t" id="spT"></div><div class="sp-emo" id="spEmo"></div><div class="sp-s" id="spS"></div><div class="sp-h">Trykk for å fortsette</div></div></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="mq">
   <div class="card">
     <button class="x" id="mx" aria-label="Lukk uten å telle">×</button>
@@ -236,7 +248,10 @@ const save=()=>{try{localStorage.setItem("jul-data",JSON.stringify(data));localS
 const pickDbl=()=>{const opts=[];data.cats.forEach((c,ci)=>c.qs.forEach((q,qi)=>{if(qi>=2)opts.push(ci+"-"+qi)}));const out=[];while(out.length<2&&opts.length)out.push(opts.splice(Math.floor(Math.random()*opts.length),1)[0]);return out};
 let data=load("jul-data",null)||fromSample();
 let game=load("jul-game",null)||{used:{},teams:[{name:"Lag 1",score:0},{name:"Lag 2",score:0},{name:"Lag 3",score:0}],dbl:null};
+function pickSkal(){const opts=[];data.cats.forEach((c,ci)=>c.qs.forEach((q,qi)=>{const k=ci+"-"+qi;if(!(game.dbl||[]).includes(k))opts.push(k)}));const out=[];while(out.length<3&&opts.length)out.push(opts.splice(Math.floor(Math.random()*opts.length),1)[0]);return out}
+function pickSpecial(){game.dbl=pickDbl();game.skal=pickSkal()}
 if(!Array.isArray(game.dbl)||game.dbl.length<2)game.dbl=pickDbl();
+if(!Array.isArray(game.skal)||game.skal.length<3)game.skal=pickSkal();
 const $=id=>document.getElementById(id);
 let cur=null,tInt=null;
 
@@ -263,7 +278,14 @@ function renderTeams(){
 }
 function render(){renderBoard();renderTeams();save()}
 
-function openQ(k){
+let splashNext=null;const splashSeen=new Set();
+function splash(kind,next){const el=$("splash"),g=kind==="gift";el.className="splash on"+(g?" gift":"");
+  $("spT").textContent=g?"JULEGAVE":"SKÅL";$("spEmo").textContent=g?"🎁🎅🏽":"🍻🥂";
+  $("spS").textContent=g?"Dobbel poengsum på dette spørsmålet!":"Alle hever glasset!";splashNext=next}
+function endSplash(){if(!splashNext)return;const n=splashNext;splashNext=null;$("splash").className="splash";n()}
+function openQ(k){const sk=(game.skal||[]).includes(k),db=(game.dbl||[]).includes(k);
+  if((sk||db)&&!splashSeen.has(k)){splashSeen.add(k);splash(db?"gift":"skal",()=>showQ(k))}else showQ(k)}
+function showQ(k){
   const [ci,qi]=k.split("-").map(Number),c=data.cats[ci],q=c.qs[qi];
   const dbl=(game.dbl||[]).includes(k),val=q.v*(dbl?2:1);cur={k,val};
   $("mdbl").innerHTML=dbl?`<span class="dbl">Julegave: dobbel pott!</span>`:"";
@@ -310,6 +332,8 @@ $("mreveal").onclick=reveal;$("mplay").onclick=()=>{if(cur&&cur.clip)sp.play(cur
 $("mnone").onclick=()=>closeQ(true);
 $("mgive").onclick=()=>{if(!cur)return;cur.scored=true;if($("ma").hidden){$("ma").hidden=false;$("mreveal").textContent="Skjul svar";syncImg();stopT();if(cur.clip)sp.playOn(cur.clip)}$("mgive").disabled=true;$("mgive").textContent="Ingen fikk det";};$("mx").onclick=()=>closeQ(false);
 $("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeQ(false)});
+document.addEventListener("keydown",e=>{if(splashNext){if([" ","Enter","Escape"].includes(e.key)){e.preventDefault();endSplash()}return}});
+$("splash").onclick=endSplash;
 document.addEventListener("keydown",e=>{if(!$("ov").classList.contains("on"))return;
   if(e.key==="Escape")closeQ(false);
   else if(e.key===" "&&e.target.tagName!=="BUTTON"){e.preventDefault();reveal()}});
@@ -318,7 +342,7 @@ let armed=null;
 $("newBtn").onclick=()=>{const b=$("newBtn");
   if(!armed){b.textContent="Sikker? Klikk igjen";armed=setTimeout(()=>{armed=null;b.textContent="Nytt spill"},3000);return}
   clearTimeout(armed);armed=null;b.textContent="Nytt spill";
-  game.used={};game.teams.forEach(t=>t.score=0);game.dbl=pickDbl();render()};
+  game.used={};game.teams.forEach(t=>t.score=0);pickSpecial();splashSeen.clear();render()};
 
 /* editor */
 function renderEd(){
@@ -354,16 +378,16 @@ function flushSave(){if(saveT){clearTimeout(saveT);saveT=null;saveMsg(save())}}
 addEventListener("pagehide",flushSave);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushSave()});
 $("edcats").addEventListener("click",e=>{const b=e.target.closest("[data-delcat]");if(!b)return;
-  data.cats.splice(+b.dataset.delcat,1);game.used={};game.dbl=pickDbl();save();renderEd()});
+  data.cats.splice(+b.dataset.delcat,1);game.used={};pickSpecial();save();renderEd()});
 $("addCat").onclick=()=>{data.cats.push({name:"Ny kategori",qs:VALS.map(v=>({v,q:"",a:"",link:"",start:"",len:"",rstart:"",img:"",img2:""}))});save();renderEd()};
-$("resetData").onclick=()=>{data=fromSample();game.used={};game.dbl=pickDbl();save();renderEd()};
+$("resetData").onclick=()=>{data=fromSample();game.used={};pickSpecial();save();renderEd()};
 $("editBtn").onclick=()=>{$("snow").style.display="none";$("play").style.display="none";$("ed").classList.add("on");$("editBtn").style.display="none";renderEd()};
 $("edDone").onclick=()=>{flushSave();$("snow").style.display="";$("play").style.display="";$("ed").classList.remove("on");$("editBtn").style.display="";if(!Array.isArray(game.dbl)||game.dbl.length<2)game.dbl=pickDbl();render()};
 $("json").closest("details").addEventListener("toggle",e=>{if(e.target.open)$("json").value=JSON.stringify(data)});
 $("copyJson").onclick=async()=>{try{await navigator.clipboard.writeText($("json").value);$("jsonMsg").textContent="Kopiert."}catch(e){$("json").select();$("jsonMsg").textContent="Merk teksten og kopier manuelt."}};
 $("loadJson").onclick=()=>{try{const d=JSON.parse($("json").value);if(!Array.isArray(d.cats))throw 0;
   d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:keepImg(q.img),img2:keepImg(q.img2),isz:["s","m","l"].includes(q.isz)?q.isz:"m",cd:String(q.cd||"")}))}));
-  data=d;game.used={};game.dbl=pickDbl();save();renderEd();$("jsonMsg").textContent="Lastet inn."}catch(e){$("jsonMsg").textContent="Kunne ikke lese teksten."}};
+  data=d;game.used={};pickSpecial();save();renderEd();$("jsonMsg").textContent="Lastet inn."}catch(e){$("jsonMsg").textContent="Kunne ikke lese teksten."}};
 
 /* bildelager (IndexedDB) */
 const IDB={db:null,
