@@ -277,7 +277,7 @@ function syncImg(){const im=$("mimg"),q=cur&&cur.q,ok=v=>/^data:image\//.test(v|
 function fitImg(){const im=$("mimg");if(im.hidden||!im.naturalWidth){im.style.width=im.style.height="";return}
   const card=im.closest(".card"),cs=getComputedStyle(card),wide=matchMedia("(min-width:1000px)").matches;
   const inner=card.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-16;
-  const maxW=wide?(inner-(parseFloat(cs.columnGap)||0))*1.5/2.5:inner,maxH=innerHeight*(wide?.86:.5);
+  const maxW=(wide?(inner-(parseFloat(cs.columnGap)||0))*1.5/2.5:inner)*.82,maxH=innerHeight*(wide?.66:.45);
   const k=Math.min(maxW/im.naturalWidth,maxH/im.naturalHeight);
   im.style.width=Math.floor(im.naturalWidth*k)+"px";im.style.height=Math.floor(im.naturalHeight*k)+"px"}
 $("mimg").addEventListener("load",fitImg);addEventListener("resize",fitImg);
