@@ -34,7 +34,7 @@ header,main{position:relative;z-index:1}
 @media(min-width:1000px){
  .card.hasimg{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-auto-rows:min-content;align-content:center;column-gap:3vw}
  .card.hasimg>*{grid-column:2}
- .card.hasimg .qimg{grid-column:1;grid-row:1/span 12;align-self:center;justify-self:center;max-height:84vh;max-width:100%;margin:0}
+ .card.hasimg .qimg{grid-column:1;grid-row:1/span 12;align-self:center;justify-self:center;max-height:88vh;max-width:100%;margin:0}
  .card.hasimg .q{font-size:clamp(24px,2.8vw,52px);margin:1vh 0 2vh}
  .card.hasimg .pts{grid-template-columns:1fr;gap:10px}
  .card.hasimg .pt{display:flex;align-items:center;gap:12px}.card.hasimg .pt b{margin:0;flex:0 1 auto;max-width:35%}.card.hasimg .pt button{white-space:nowrap;padding:0 14px}.card.hasimg .pt .row{flex:1}
@@ -273,7 +273,14 @@ function startT(n){stopT();let s=n||10;$("mt").textContent=s;$("mt").classList.r
 function syncImg(){const im=$("mimg"),q=cur&&cur.q,ok=v=>/^data:image\//.test(v||"");
   const src=!q?"":(!$("ma").hidden&&ok(q.img2))?q.img2:ok(q.img)?q.img:"";
   if(src){if(im.getAttribute("src")!==src)im.src=src;im.hidden=false}else{im.hidden=true;im.removeAttribute("src")}
-  im.closest(".card").classList.toggle("hasimg",!im.hidden)}
+  im.closest(".card").classList.toggle("hasimg",!im.hidden);fitImg()}
+function fitImg(){const im=$("mimg");if(im.hidden||!im.naturalWidth){im.style.width=im.style.height="";return}
+  const card=im.closest(".card"),cs=getComputedStyle(card),wide=matchMedia("(min-width:1000px)").matches;
+  const inner=card.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-16;
+  const maxW=wide?(inner-(parseFloat(cs.columnGap)||0))*1.5/2.5:inner,maxH=innerHeight*(wide?.86:.5);
+  const k=Math.min(maxW/im.naturalWidth,maxH/im.naturalHeight);
+  im.style.width=Math.floor(im.naturalWidth*k)+"px";im.style.height=Math.floor(im.naturalHeight*k)+"px"}
+$("mimg").addEventListener("load",fitImg);addEventListener("resize",fitImg);
 function reveal(){const a=$("ma");a.hidden=!a.hidden;if(!a.hidden&&cur&&cur.clip){stopT();sp.playOn(cur.clip)}$("mreveal").textContent=a.hidden?"Vis svar":"Skjul svar";syncImg()}
 
 $("board").addEventListener("click",e=>{const t=e.target.closest(".tile");if(t&&!t.disabled)openQ(t.dataset.k)});
