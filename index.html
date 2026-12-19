@@ -146,7 +146,7 @@ main{padding:0 max(3vw,14px) 20px}
 
   <section class="ed" id="ed">
     <div class="ctrl" style="justify-content:flex-start">
-      <button id="edDone" class="gold">Ferdig – tilbake til spillet</button>
+      <button id="edDone" class="gold">Ferdig – tilbake til spillet</button><span id="saveMsg" class="ps" style="align-self:center"></span>
       <button id="addCat">Legg til kategori</button>
       <button id="resetData">Gjenopprett eksempelspørsmål</button>
     </div>
@@ -338,18 +338,26 @@ function renderEd(){
    </div>`).join("")}
    <div class="ctrl" style="justify-content:flex-start;margin-bottom:0"><button data-delcat="${ci}">Fjern kategori</button></div>
   </div>`).join("");
-  $("json").value=JSON.stringify(data,null,1);
+  if($("json").closest("details").open)$("json").value=JSON.stringify(data);
 }
 $("edcats").addEventListener("input",e=>{const t=e.target;
   if(t.dataset.cn!=null)data.cats[+t.dataset.cn].name=t.value;
   else if(t.dataset.f)data.cats[+t.dataset.c].qs[+t.dataset.q][t.dataset.f]=t.value;
-  save()});
+  else return;
+  queueSave()});
+let saveT=null;
+function saveMsg(ok){const m=$("saveMsg");m.textContent=ok?"Alt er lagret.":"Ble IKKE lagret – det er for lite plass. Fjern et bilde.";m.style.color=ok?"":"#ffcf4a"}
+function queueSave(){clearTimeout(saveT);$("saveMsg").textContent="Lagrer …";saveT=setTimeout(()=>{saveT=null;saveMsg(save())},700)}
+function flushSave(){if(saveT){clearTimeout(saveT);saveT=null;saveMsg(save())}}
+addEventListener("pagehide",flushSave);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flushSave()});
 $("edcats").addEventListener("click",e=>{const b=e.target.closest("[data-delcat]");if(!b)return;
   data.cats.splice(+b.dataset.delcat,1);game.used={};game.dbl=pickDbl();save();renderEd()});
 $("addCat").onclick=()=>{data.cats.push({name:"Ny kategori",qs:VALS.map(v=>({v,q:"",a:"",link:"",start:"",len:"",rstart:"",img:"",img2:""}))});save();renderEd()};
 $("resetData").onclick=()=>{data=fromSample();game.used={};game.dbl=pickDbl();save();renderEd()};
 $("editBtn").onclick=()=>{$("snow").style.display="none";$("play").style.display="none";$("ed").classList.add("on");$("editBtn").style.display="none";renderEd()};
-$("edDone").onclick=()=>{$("snow").style.display="";$("play").style.display="";$("ed").classList.remove("on");$("editBtn").style.display="";if(!Array.isArray(game.dbl)||game.dbl.length<2)game.dbl=pickDbl();render()};
+$("edDone").onclick=()=>{flushSave();$("snow").style.display="";$("play").style.display="";$("ed").classList.remove("on");$("editBtn").style.display="";if(!Array.isArray(game.dbl)||game.dbl.length<2)game.dbl=pickDbl();render()};
+$("json").closest("details").addEventListener("toggle",e=>{if(e.target.open)$("json").value=JSON.stringify(data)});
 $("copyJson").onclick=async()=>{try{await navigator.clipboard.writeText($("json").value);$("jsonMsg").textContent="Kopiert."}catch(e){$("json").select();$("jsonMsg").textContent="Merk teksten og kopier manuelt."}};
 $("loadJson").onclick=()=>{try{const d=JSON.parse($("json").value);if(!Array.isArray(d.cats))throw 0;
   d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:/^data:image\//.test(q.img||"")?String(q.img):"",img2:/^data:image\//.test(q.img2||"")?String(q.img2):"",isz:["s","m","l"].includes(q.isz)?q.isz:"m",cd:String(q.cd||"")}))}));
