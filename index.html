@@ -99,7 +99,7 @@ main{padding:0 max(3vw,14px) 20px}
 .edcat>input{font-weight:800;text-transform:uppercase}
 .edq{border-top:1px solid var(--line);padding-top:8px;margin-top:8px;display:grid;gap:5px}
 .edq label{font-size:13px;color:var(--gold);font-weight:700}
-.ed input,.ed textarea{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px}
+.ed input,.ed textarea,.ed select{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px}
 .ed textarea{min-height:44px;resize:vertical}
 .json{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace!important}
 .win{text-align:center;padding:24px;margin-top:16px;border-radius:16px;background:linear-gradient(90deg,#b8172b,#1b7a4c);font-weight:800;font-size:clamp(20px,3vw,32px)}
@@ -277,7 +277,8 @@ function syncImg(){const im=$("mimg"),q=cur&&cur.q,ok=v=>/^data:image\//.test(v|
 function fitImg(){const im=$("mimg");if(im.hidden||!im.naturalWidth){im.style.width=im.style.height="";return}
   const card=im.closest(".card"),cs=getComputedStyle(card),wide=matchMedia("(min-width:1000px)").matches;
   const inner=card.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-16;
-  const maxW=(wide?(inner-(parseFloat(cs.columnGap)||0))*1.5/2.5:inner)*.82,maxH=innerHeight*(wide?.66:.45);
+  const z={s:[.55,.42,.32],m:[.82,.66,.45],l:[1,.86,.5]}[(cur&&cur.q&&cur.q.isz)||"m"]||[.82,.66,.45];
+  const maxW=(wide?(inner-(parseFloat(cs.columnGap)||0))*1.5/2.5:inner)*z[0],maxH=innerHeight*(wide?z[1]:z[2]);
   const k=Math.min(maxW/im.naturalWidth,maxH/im.naturalHeight);
   im.style.width=Math.floor(im.naturalWidth*k)+"px";im.style.height=Math.floor(im.naturalHeight*k)+"px"}
 $("mimg").addEventListener("load",fitImg);addEventListener("resize",fitImg);
@@ -317,7 +318,7 @@ function renderEd(){
      <input data-f="link" data-c="${ci}" data-q="${qi}" value="${esc(q.link)}" placeholder="Spotify-lenke til låten (valgfritt)">
      <div class="two"><input data-f="start" data-c="${ci}" data-q="${qi}" value="${esc(q.start)}" placeholder="Start, f.eks. 1:05"><input data-f="len" data-c="${ci}" data-q="${qi}" value="${esc(q.len)}" placeholder="Sekunder (20)" inputmode="numeric"></div>
      <input data-f="rstart" data-c="${ci}" data-q="${qi}" value="${esc(q.rstart)}" placeholder="Fortsett fra ved «Vis svar», f.eks. 2:10 (valgfritt)">
-     ${imgRow(ci,qi,q,"img","Bilde (vises med spørsmålet)")}${imgRow(ci,qi,q,"img2","Svarbilde (vises ved «Vis svar», valgfritt)")}
+     ${imgRow(ci,qi,q,"img","Bilde (vises med spørsmålet)")}<label style="margin-top:4px">Bildestørrelse</label><select data-f="isz" data-c="${ci}" data-q="${qi}">${[["s","Liten"],["m","Middels"],["l","Stor"]].map(([v,t])=>`<option value="${v}"${(q.isz||"m")===v?" selected":""}>${t}</option>`).join("")}</select>${imgRow(ci,qi,q,"img2","Svarbilde (vises ved «Vis svar», valgfritt)")}
    </div>`).join("")}
    <div class="ctrl" style="justify-content:flex-start;margin-bottom:0"><button data-delcat="${ci}">Fjern kategori</button></div>
   </div>`).join("");
@@ -335,7 +336,7 @@ $("editBtn").onclick=()=>{$("snow").style.display="none";$("play").style.display
 $("edDone").onclick=()=>{$("snow").style.display="";$("play").style.display="";$("ed").classList.remove("on");$("editBtn").style.display="";if(!Array.isArray(game.dbl)||game.dbl.length<2)game.dbl=pickDbl();render()};
 $("copyJson").onclick=async()=>{try{await navigator.clipboard.writeText($("json").value);$("jsonMsg").textContent="Kopiert."}catch(e){$("json").select();$("jsonMsg").textContent="Merk teksten og kopier manuelt."}};
 $("loadJson").onclick=()=>{try{const d=JSON.parse($("json").value);if(!Array.isArray(d.cats))throw 0;
-  d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:/^data:image\//.test(q.img||"")?String(q.img):"",img2:/^data:image\//.test(q.img2||"")?String(q.img2):""}))}));
+  d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:/^data:image\//.test(q.img||"")?String(q.img):"",img2:/^data:image\//.test(q.img2||"")?String(q.img2):"",isz:["s","m","l"].includes(q.isz)?q.isz:"m"}))}));
   data=d;game.used={};game.dbl=pickDbl();save();renderEd();$("jsonMsg").textContent="Lastet inn."}catch(e){$("jsonMsg").textContent="Kunne ikke lese teksten."}};
 
 /* bilder */
