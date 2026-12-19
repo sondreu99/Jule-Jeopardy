@@ -282,8 +282,8 @@ function stopT(){clearInterval(tInt);tInt=null}
 const cdLen=()=>numSec(cur&&cur.q&&cur.q.cd,10);
 function startT(n){stopT();let s=n||10;$("mt").textContent=s;$("mt").classList.remove("low");
   tInt=setInterval(()=>{s--;$("mt").textContent=s;if(s<=5)$("mt").classList.add("low");if(s<=0)stopT()},1000)}
-function syncImg(){const im=$("mimg"),q=cur&&cur.q,ok=v=>/^data:image\//.test(v||"");
-  const src=!q?"":(!$("ma").hidden&&ok(q.img2))?q.img2:ok(q.img)?q.img:"";
+function syncImg(){const im=$("mimg"),q=cur&&cur.q;
+  const src=!q?"":(!$("ma").hidden&&imgSrc(q.img2))?imgSrc(q.img2):imgSrc(q.img);
   if(src){if(im.getAttribute("src")!==src)im.src=src;im.hidden=false}else{im.hidden=true;im.removeAttribute("src")}
   im.closest(".card").classList.toggle("hasimg",!im.hidden);fitImg()}
 function fitImg(){const im=$("mimg");if(im.hidden||!im.naturalWidth){im.style.width=im.style.height="";return}
@@ -360,27 +360,52 @@ $("edDone").onclick=()=>{flushSave();$("snow").style.display="";$("play").style.
 $("json").closest("details").addEventListener("toggle",e=>{if(e.target.open)$("json").value=JSON.stringify(data)});
 $("copyJson").onclick=async()=>{try{await navigator.clipboard.writeText($("json").value);$("jsonMsg").textContent="Kopiert."}catch(e){$("json").select();$("jsonMsg").textContent="Merk teksten og kopier manuelt."}};
 $("loadJson").onclick=()=>{try{const d=JSON.parse($("json").value);if(!Array.isArray(d.cats))throw 0;
-  d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:/^data:image\//.test(q.img||"")?String(q.img):"",img2:/^data:image\//.test(q.img2||"")?String(q.img2):"",isz:["s","m","l"].includes(q.isz)?q.isz:"m",cd:String(q.cd||"")}))}));
+  d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:keepImg(q.img),img2:keepImg(q.img2),isz:["s","m","l"].includes(q.isz)?q.isz:"m",cd:String(q.cd||"")}))}));
   data=d;game.used={};game.dbl=pickDbl();save();renderEd();$("jsonMsg").textContent="Lastet inn."}catch(e){$("jsonMsg").textContent="Kunne ikke lese teksten."}};
+
+/* bildelager (IndexedDB) */
+const IDB={db:null,
+  open(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error("no idb"));const q=indexedDB.open("jul-bilder",1);
+    q.onupgradeneeded=()=>q.result.createObjectStore("img");q.onsuccess=()=>{this.db=q.result;res()};q.onerror=()=>rej(q.error)})},
+  run(mode,fn){return new Promise((res,rej)=>{const t=this.db.transaction("img",mode),st=t.objectStore("img");let out;const rq=fn(st);if(rq)rq.onsuccess=()=>{out=rq.result};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)})},
+  put(k,v){return this.run("readwrite",st=>st.put(v,k))},
+  del(k){return this.run("readwrite",st=>st.delete(k))},
+  all(){return new Promise((res,rej)=>{const out={},c=this.db.transaction("img").objectStore("img").openCursor();c.onsuccess=()=>{const x=c.result;if(x){out[x.key]=x.value;x.continue()}else res(out)};c.onerror=()=>rej(c.error)})}};
+let imgCache={},idbOK=false;
+function imgSrc(v){v=String(v||"");if(v.startsWith("idb:"))return imgCache[v.slice(4)]||"";return /^data:image\//.test(v)?v:""}
+function keepImg(v){v=String(v||"");return /^(data:image\/|idb:)/.test(v)?v:""}
+function dropImg(v){v=String(v||"");if(idbOK&&v.startsWith("idb:")){const k=v.slice(4);delete imgCache[k];IDB.del(k).catch(()=>{})}}
+async function initImgs(){
+  try{await IDB.open();imgCache=await IDB.all();idbOK=true}catch(e){idbOK=false;return}
+  let moved=false;
+  for(const c of data.cats)for(const q of c.qs)for(const f of ["img","img2"]){
+    if(/^data:image\//.test(q[f]||"")){const id=f+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+      try{await IDB.put(id,q[f]);imgCache[id]=q[f];q[f]="idb:"+id;moved=true}catch(e){}}}
+  if(moved)save();
+  if($("ed").classList.contains("on"))renderEd()}
 
 /* bilder */
 async function shrink(file){
   const url=URL.createObjectURL(file);
   try{const img=new Image();img.src=url;await img.decode();
-    const sc=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));
+    const sc=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
     const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
-    c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",0.78)}
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",0.85)}
   finally{URL.revokeObjectURL(url)}}
 function imgRow(ci,qi,q,f,label){const v=q[f]||"",id=ci+"-"+qi+"-"+f;
-  return `<label style="margin-top:4px">${esc(label)}</label><div class="imgrow">${v?`<img src="${esc(v)}" alt="">`:""}<label class="filebtn">${v?"Bytt bilde":"Legg til bilde"}<input type="file" accept="image/*" data-imgc="${ci}" data-imgq="${qi}" data-imgf="${f}" hidden></label>${v?`<button data-rmimg="${id}">Fjern</button>`:""}<span class="ps" id="im-${id}"></span></div>`}
+  return `<label style="margin-top:4px">${esc(label)}</label><div class="imgrow">${imgSrc(v)?`<img src="${esc(imgSrc(v))}" alt="">`:""}<label class="filebtn">${v?"Bytt bilde":"Legg til bilde"}<input type="file" accept="image/*" data-imgc="${ci}" data-imgq="${qi}" data-imgf="${f}" hidden></label>${v?`<button data-rmimg="${id}">Fjern</button>`:""}<span class="ps" id="im-${id}"></span></div>`}
 $("edcats").addEventListener("change",async e=>{const t=e.target;if(t.dataset.imgc==null||!t.files||!t.files[0])return;
   const ci=+t.dataset.imgc,qi=+t.dataset.imgq,f=t.dataset.imgf==="img2"?"img2":"img",q=data.cats[ci].qs[qi],old=q[f],st=$("im-"+ci+"-"+qi+"-"+f);
   st.textContent="Leser bildet …";
-  try{q[f]=await shrink(t.files[0])}catch(err){st.textContent="Kunne ikke lese bildet. Prøv JPG eller PNG.";return}
+  let url;try{url=await shrink(t.files[0])}catch(err){st.textContent="Kunne ikke lese bildet. Prøv JPG eller PNG.";return}
+  if(idbOK){const id=f+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    try{await IDB.put(id,url)}catch(err){st.textContent="Kunne ikke lagre bildet.";return}
+    imgCache[id]=url;q[f]="idb:"+id;save();dropImg(old);renderEd();return}
+  q[f]=url;
   if(!save()){q[f]=old;save();st.textContent="Ikke plass til flere bilder. Fjern et annet bilde først.";return}
   renderEd()});
 $("edcats").addEventListener("click",e=>{const b=e.target.closest("[data-rmimg]");if(!b)return;
-  const [ci,qi,f]=b.dataset.rmimg.split("-");data.cats[+ci].qs[+qi][f==="img2"?"img2":"img"]="";save();renderEd()});
+  const [ci,qi,f]=b.dataset.rmimg.split("-");const q=data.cats[+ci].qs[+qi],k=f==="img2"?"img2":"img",old=q[k];q[k]="";save();dropImg(old);renderEd()});
 
 /* jule-ur */
 const jclock={raf:null,t0:0,len:20,C:263.9,
@@ -489,7 +514,7 @@ $("spCid").addEventListener("input",e=>LS.set("mjs-sp-cid",e.target.value.trim()
 $("spCopy").onclick=async()=>{try{await navigator.clipboard.writeText(sp.redirect());$("spCopy").textContent="Kopiert"}catch(e){$("spRedir").select()}};
 $("spLogin").onclick=()=>sp.login();$("spOut").onclick=()=>sp.logout();
 
-render();sp.init();
+render();sp.init();initImgs();
 }
 </script>
 </body>
