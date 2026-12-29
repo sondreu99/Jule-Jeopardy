@@ -55,6 +55,7 @@ header,main{position:relative;z-index:1}
 }
 .flds{display:grid;grid-template-columns:1fr 1fr;gap:6px}.flds label{display:grid;gap:2px;font-size:12px;font-weight:700;color:var(--gold)}.flds input{font-weight:400;color:var(--ink)}
 .lk{font-size:13px;margin-top:-2px}
+.filebox{margin-top:18px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:900px}.filebox>div{flex:1 1 320px}.filebox b{display:block;font-size:17px}
 .imgrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .imgrow img{width:64px;height:64px;object-fit:cover;border-radius:6px;border:2px solid #fff}
 .filebtn{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.12);font-weight:600;font-size:14px;cursor:pointer}
@@ -170,6 +171,12 @@ main{padding:0 max(3vw,14px) 20px}
       <div class="row"><button id="spLogin" class="gold">Koble til Spotify</button><button id="spOut">Koble fra</button><span id="spStatus" class="ps"></span></div>
     </div>
     <div class="edcats" id="edcats"></div>
+    <div class="filebox">
+      <div><b>Lagre hele spillet som fil</b>Spørsmål, svar, tider, Spotify-lenker og bilder i én fil. Last den opp på arkivsiden «Mine Jeopardy-spill», så er den trygt lagret.</div>
+      <button id="dlFile" class="gold">Last ned fil</button>
+      <label class="filebtn">Last inn fra fil<input type="file" id="upFile" accept=".json,application/json" hidden></label>
+      <span id="fileMsg" class="ps"></span>
+    </div>
     <details style="margin-top:16px">
       <summary style="cursor:pointer;font-weight:700">Sikkerhetskopi (kopier / lim inn)</summary>
       <p class="hint">Kopier teksten og lagre den et sted, eller lim inn en tidligere kopi og trykk «Last inn».</p>
@@ -385,6 +392,24 @@ $("editBtn").onclick=()=>{$("snow").style.display="none";$("play").style.display
 $("edDone").onclick=()=>{flushSave();$("snow").style.display="";$("play").style.display="";$("ed").classList.remove("on");$("editBtn").style.display="";if(!Array.isArray(game.dbl)||game.dbl.length<2)game.dbl=pickDbl();render()};
 $("json").closest("details").addEventListener("toggle",e=>{if(e.target.open)$("json").value=JSON.stringify(data)});
 $("copyJson").onclick=async()=>{try{await navigator.clipboard.writeText($("json").value);$("jsonMsg").textContent="Kopiert."}catch(e){$("json").select();$("jsonMsg").textContent="Merk teksten og kopier manuelt."}};
+$("dlFile").onclick=()=>{flushSave();
+  const cats=data.cats.map(c=>({...c,qs:c.qs.map(q=>{const q2={...q};for(const f of ["img","img2"])q2[f]=imgSrc(q[f]);return q2})}));
+  const o={app:"jeopardy-backup",v:1,title:document.title,saved:new Date().toISOString(),data:{cats},game:{teams:game.teams.map(t=>({name:t.name,score:0}))}};
+  const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));
+  const a=document.createElement("a");a.href=u;a.download=document.title.toLowerCase().replace(/[^a-z0-9æøå]+/g,"-")+"-"+new Date().toISOString().slice(0,10)+".json";
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},4000);
+  $("fileMsg").textContent="Filen er lastet ned (ligger i Nedlastinger). Last den opp på arkivsiden."};
+$("upFile").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+  const m=$("fileMsg");m.textContent="Leser filen …";
+  let o;try{o=JSON.parse(await f.text())}catch(err){m.textContent="Kunne ikke lese filen.";return}
+  const d=o&&o.app==="jeopardy-backup"?o.data:o;
+  if(!d||!Array.isArray(d.cats)){m.textContent="Dette er ikke en Jeopardy-fil.";return}
+  if(idbOK){for(const c of d.cats)for(const q of (c.qs||[]))for(const k of ["img","img2"]){
+    if(/^data:image\//.test(q[k]||"")){const id=k+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+      try{await IDB.put(id,q[k]);imgCache[id]=q[k];q[k]="idb:"+id}catch(err){}}}}
+  if(o.game&&Array.isArray(o.game.teams)&&o.game.teams.length)game.teams=o.game.teams.map(t=>({name:String(t.name||"Lag"),score:0}));
+  $("json").value=JSON.stringify(d);$("loadJson").click();
+  m.textContent=$("jsonMsg").textContent==="Lastet inn."?"Spillet er lastet inn fra filen.":"Kunne ikke laste inn filen."});
 $("loadJson").onclick=()=>{try{const d=JSON.parse($("json").value);if(!Array.isArray(d.cats))throw 0;
   d.cats=d.cats.map(c=>({name:String(c.name||""),qs:(c.qs||[]).map((q,i)=>({v:Number(q.v)||VALS[i]||100,q:String(q.q||""),a:String(q.a||""),link:String(q.link||""),start:String(q.start||""),len:String(q.len||""),rstart:String(q.rstart||""),img:keepImg(q.img),img2:keepImg(q.img2),isz:["s","m","l"].includes(q.isz)?q.isz:"m",cd:String(q.cd||"")}))}));
   data=d;game.used={};pickSpecial();save();renderEd();$("jsonMsg").textContent="Lastet inn."}catch(e){$("jsonMsg").textContent="Kunne ikke lese teksten."}};
